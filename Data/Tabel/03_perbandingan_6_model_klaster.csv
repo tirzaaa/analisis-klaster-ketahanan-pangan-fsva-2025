@@ -1,0 +1,7 @@
+"kode_model","metode","standardisasi","n_klaster_1","n_klaster_2","n_klaster_3","rata_silhouette","r2_terhadap_ikp","ari_zona_bapanas","ikp_klaster_1","ikp_klaster_2","ikp_klaster_3"
+"KM_ZScore","K-Means","Z-Score Klasik",83,313,118,0.182,0.5965,0.2302,50.62,73.43,73.25
+"PAM_ZScore","K-Medoids (PAM)","Z-Score Klasik",97,170,247,0.0897,0.6271,0.3601,52.8,70.02,76.12
+"GMM_ZScore","GMM (Algoritma EM)","Z-Score Klasik",115,249,150,0.1359,0.5765,0.2677,54.37,74.32,73.8
+"KM_Robust","K-Means","Median-MAD Robust",53,362,99,0.363,0.5382,0.2044,46.35,72.82,70.82
+"PAM_Robust","K-Medoids (PAM)","Median-MAD Robust",50,373,91,0.3528,0.5718,0.2022,44.73,72.54,71.78
+"GMM_Robust","GMM (Algoritma EM)","Median-MAD Robust",115,249,150,0.2118,0.5765,0.2677,54.37,74.32,73.8

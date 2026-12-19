@@ -1,0 +1,16 @@
+"kode_wilayah","provinsi","kabupaten_kota","jenis_wilayah","ikp","prioritas_komposit","miskin","pou","pph","stunting","klaster_km_zscore","klaster_pam_robust","klaster_gmm_robust","peluang_k1_gmm","peluang_k2_gmm","peluang_k3_gmm","entropi_gmm","uq_gmm","konsensus_boot_pam","uq_boot_pam","konsensus_boot_km","status_kesepakatan_3m"
+"6106","Kalimantan Barat","Kapuas Hulu","Kabupaten",68.28,4,7.4,15.5,82.8,16.7,2,2,2,0.3038,0.4685,0.2277,0.9595,0.5315,0.8267,0.1733,0.9,TRUE
+"7404","Sulawesi Tenggara","Buton","Kabupaten",65.71,4,14,12.4,82.2,28.8,2,2,1,0.5004,0.1923,0.3073,0.934,0.4996,0.7333,0.2667,0.9867,FALSE
+"1613","Sumatera Selatan","Musi Rawas Utara","Kabupaten",72.92,5,17.4,6.5,92.6,33.1,2,2,1,0.6224,0.0238,0.3538,0.6843,0.3776,0.8,0.2,0.8867,FALSE
+"3525","Jawa Timur","Gresik","Kabupaten",78.46,6,10.3,2.9,93.6,15.2,3,2,3,0,0.4992,0.5008,0.6309,0.4992,0.8933,0.1067,0.6267,FALSE
+"7601","Sulawesi Barat","Pasangkayu","Kabupaten",60.63,3,5.2,5,82.1,36.7,2,2,3,0.4621,0,0.5379,0.6283,0.4621,0.5733,0.4267,0.94,FALSE
+"9208","Papua Barat","Kaimana","Kabupaten",66.38,4,14.4,20.5,84.7,20.2,2,2,1,0.5645,0.4349,5e-04,0.6271,0.4355,0.7267,0.2733,0.98,FALSE
+"1214","Sumatera Utara","Nias Selatan","Kabupaten",61.68,4,16.3,7.8,79.2,37.6,2,2,1,0.5802,0.4198,0,0.6192,0.4198,0.7667,0.2333,0.76,FALSE
+"1108","Aceh","Aceh Utara","Kabupaten",65.07,4,16.1,10.9,73.3,19.2,2,2,2,0.4165,0.5835,0,0.6182,0.4165,0.74,0.26,0.6267,TRUE
+"1212","Sumatera Utara","Toba","Kabupaten",77.33,5,8.1,7.7,92.3,27.1,2,2,2,2e-04,0.5906,0.4092,0.6175,0.4094,0.9133,0.0867,0.88,TRUE
+"6310","Kalimantan Selatan","Tanah Bumbu","Kabupaten",83.18,6,3.4,2.2,94.2,21.6,2,2,3,0,0.4014,0.5986,0.6131,0.4014,0.8,0.2,0.8533,FALSE
+"6402","Kalimantan Timur","Kutai Kartanegara","Kabupaten",86.5,6,7.3,8.1,93.8,14.3,3,2,3,0,0.3861,0.6139,0.6071,0.3861,0.7933,0.2067,0.94,FALSE
+"1117","Aceh","Bener Meriah","Kabupaten",69.88,5,18.2,7.3,94.5,32.8,2,2,1,0.615,0.385,0,0.6067,0.385,0.8667,0.1333,0.8933,FALSE
+"1207","Sumatera Utara","Deli Serdang","Kabupaten",76.91,5,3.4,7.5,89.6,33.8,2,2,3,0,0.3259,0.6741,0.5746,0.3259,0.88,0.12,0.8133,FALSE
+"6309","Kalimantan Selatan","Tabalong","Kabupaten",85.23,6,5.6,3.1,92.7,18.1,2,2,2,0,0.6995,0.3005,0.5564,0.3005,0.8,0.2,0.8467,TRUE
+"3526","Jawa Timur","Bangkalan","Kabupaten",61.95,4,18.7,12.2,77,17.6,2,2,1,0.7001,0.2999,0,0.556,0.2999,0.74,0.26,0.56,FALSE

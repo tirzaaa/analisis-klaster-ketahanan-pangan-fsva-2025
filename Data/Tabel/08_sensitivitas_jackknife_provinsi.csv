@@ -1,0 +1,39 @@
+"provinsi_disisihkan","n_kabkota_prov","ari_jack_km_zscore","ari_jack_pam_robust","ari_jack_gmm_robust"
+"Aceh",23,0.9642,1,0.9753
+"Sumatera Utara",33,1,0.8329,0.9833
+"Sumatera Barat",19,0.9868,1,0.9415
+"Riau",12,1,1,0.9935
+"Jambi",11,0.9934,1,0.9812
+"Sumatera Selatan",17,0.9577,1,0.9876
+"Bengkulu",10,1,1,0.9876
+"Lampung",15,1,1,0.9694
+"Kepulauan Bangka Belitung",7,1,1,0.9957
+"Kepulauan Riau",7,0.9904,0.8757,0.9914
+"DKI Jakarta",6,0.9934,0.8678,0.9173
+"Jawa Barat",27,0.9642,1,0.9503
+"Jawa Tengah",35,0.9814,1,0.7885
+"Daerah Istimewa Yogyakarta",5,1,1,0.9892
+"Jawa Timur",38,0.9873,0.8359,0.8265
+"Banten",8,0.9939,1,0.9743
+"Bali",9,0.9939,1,0.9215
+"Nusa Tenggara Barat",10,0.9819,1,1
+"Nusa Tenggara Timur",22,0.8901,1,0.932
+"Kalimantan Barat",14,0.9629,1,0.9549
+"Kalimantan Tengah",14,1,1,0.9957
+"Kalimantan Selatan",13,0.9262,1,0.9898
+"Kalimantan Timur",10,0.9934,1,0.9173
+"Kalimantan Utara",5,1,1,0.9957
+"Sulawesi Utara",15,0.9934,1,0.9828
+"Sulawesi Tengah",13,1,1,0.9838
+"Sulawesi Selatan",24,1,1,0.9601
+"Sulawesi Tenggara",17,0.9642,1,0.2633
+"Gorontalo",6,0.9879,1,0.9838
+"Sulawesi Barat",6,0.9879,1,0.2633
+"Maluku",11,0.9346,1,0.9882
+"Maluku Utara",10,0.9577,1,0.9898
+"Papua",9,0.9819,0.504,0.2613
+"Papua Barat",7,0.9939,0.38,0.9237
+"Papua Selatan",4,0.9879,1,0.9935
+"Papua Tengah",8,0.9168,0.38,0.9646
+"Papua Pegunungan",8,0.9047,0.38,0.8117
+"Papua Barat Daya",6,0.9939,0.9361,0.9856

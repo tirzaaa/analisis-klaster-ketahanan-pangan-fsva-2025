@@ -1,0 +1,7 @@
+"kode_model","model","mean_ari","median_ari","sd_ari","ci95_bawah_ari","ci95_atas_ari","jaccard_k1","jaccard_k2","jaccard_k3","rata_konsensus"
+"KM_ZScore","K-Means (Z-Score)",0.8461,0.9242,0.2083,0.2762,0.976,0.8072,0.8622,0.8855,0.8997
+"PAM_ZScore","K-Medoids (Z-Score)",0.4019,0.2672,0.26,0.168,1,0.5485,0.4221,0.5553,0.6453
+"GMM_ZScore","GMM-EM (Z-Score)",0.5929,0.738,0.2858,0.255,0.9591,0.6386,0.6857,0.6165,0.749
+"KM_Robust","K-Means (Median-MAD)",0.9643,0.9721,0.032,0.8885,1,0.93,0.986,0.9699,0.9883
+"PAM_Robust","K-Medoids (Median-MAD)",0.7111,0.8111,0.2292,0.3373,1,0.6513,0.7989,0.7157,0.8168
+"GMM_Robust","GMM-EM (Median-MAD)",0.6124,0.7575,0.2836,0.252,0.9553,0.6438,0.712,0.6493,0.7699

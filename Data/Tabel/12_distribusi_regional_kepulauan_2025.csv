@@ -1,0 +1,8 @@
+"gugus_pulau","n_wilayah","rata_ikp","rata_pou","n_klaster_1","n_klaster_2","n_klaster_3","persen_klaster_1","n_wilayah_abu_abu","rata_entropi_gmm","rata_konsensus_boot"
+"Sumatera",154,73.16,9,1,121,32,0.6,6,0.075,81.7
+"Jawa-Bali",128,74.01,6.95,0,99,29,0,2,0.039,83.7
+"Kalimantan",56,75.66,9,0,44,12,0,6,0.14,80.6
+"Sulawesi",81,70.4,8.98,1,68,12,1.2,4,0.104,79.5
+"Nusa Tenggara",32,63.65,9.25,5,25,2,15.6,0,0.065,74.6
+"Kepulauan Maluku",21,55.96,30.51,11,8,2,52.4,0,0.008,77
+"Tanah Papua",42,46.09,29.84,32,8,2,76.2,1,0.021,88.8

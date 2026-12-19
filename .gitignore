@@ -1,0 +1,34 @@
+# R & Positron / RStudio temporary files
+.Rhistory
+.RData
+.Rproj.user/
+.quarto/
+*_files/
+*.knit.md
+*.utf8.md
+
+# OS metadata
+.DS_Store
+
+# LaTeX / Word temporary build files
+*.aux
+*.log
+*.out
+*.toc
+~$*.docx
+
+# Sesi lokal dan kredensial
+.Rapp.history
+.Renviron
+.Ruserdata
+.Rprofile
+.env
+.env.*
+*.Rproj.user
+Rplots.pdf
+Source Code/*.html
+Source Code/*_cache/
+~$*.xlsx
+
+# Dokumen lokal tidak dipublikasikan
+/docs/

@@ -1,0 +1,540 @@
+---
+title: "Perbandingan Metode Pengelompokan Klasik, Robust, dan Probabilistik (K-Means, K-Medoids, dan Gaussian Mixture Model) dengan Evaluasi Bootstrap dan Simulasi Monte Carlo pada Kerentanan Pangan Kabupaten/Kota"
+subtitle: "Notebook Kode Analisis Mini Project STA2561 – Pemrograman Statistika"
+author:
+  - "Thariq Irza (M0501261075)"
+  - "Angelina (M0501261007)"
+  - "Ratu Ajeng Fadila Husen (M0501261091)"
+date: "2026-12-18"
+lang: id
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    theme: cosmo
+    code-fold: false
+    embed-resources: true
+execute:
+  warning: false
+  message: false
+---
+
+## Pendahuluan Notebook Analisis
+
+Dokumen **Quarto (`.qmd`)** ini merupakan pendamping interaktif dari skrip `Source Code/analisis_klaster_fsva.R` untuk mata kuliah **STA2561 – Pemrograman Statistika**. Seluruh tahapan memprioritaskan penggunaan *package* R populer (`readxl`, `dplyr`, `tidyr`, `ggplot2`, `patchwork`, `corrplot`, `cluster`, `mclust`, `flexclust`, `boot`) yang dipadukan dengan fungsi buatan sendiri serta kelas **OOP S3** ringkas.
+
+---
+
+## Section 0: Persiapan Lingkungan, Package, dan Pengaturan Seed
+
+*(Materi STA2561: Pengantar Algoritma & Pemrograman; Pembangkitan Bilangan Acak)*
+
+```{r}
+#| label: sec0-persiapan
+
+# Daftar package R yang digunakan dalam proyek
+paket_wajib <- c(
+  "readxl", "dplyr", "tidyr", "ggplot2", "patchwork",
+  "corrplot", "cluster", "mclust", "flexclust", "boot", "scales", "htmltools", "knitr"
+)
+
+paket_kurang <- setdiff(paket_wajib, rownames(installed.packages()))
+if (length(paket_kurang) > 0) {
+  install.packages(paket_kurang, repos = "https://cloud.r-project.org")
+}
+
+suppressPackageStartupMessages({
+  library(readxl)
+  library(cluster)
+  library(mclust)
+  library(flexclust)
+  library(boot)
+  library(corrplot)
+  library(scales)
+  library(ggplot2)
+  library(patchwork)
+  library(tidyr)
+  library(dplyr)
+})
+
+# Gunakan seed yang sama dengan skrip utama.
+set.seed(2561)
+
+# Cari akar repositori dari skrip, direktori kerja, atau lokasi notebook.
+cari_proyek <- function() {
+  arg <- grep("^--file=", commandArgs(FALSE), value = TRUE)
+  sumber <- unlist(lapply(sys.frames(), function(x) x$ofile))
+  lokasi <- c(sumber, gsub("~+~", " ", sub("^--file=", "", arg), fixed = TRUE))
+  if ("knitr" %in% loadedNamespaces() && isTRUE(getOption("knitr.in.progress"))) {
+    lokasi <- c(knitr::current_input(dir = TRUE), lokasi)
+  }
+  awal <- unique(c(dirname(normalizePath(lokasi[file.exists(lokasi)], mustWork = FALSE)), getwd()))
+  for (folder in awal) {
+    repeat {
+      if (file.exists(file.path(folder, "Source Code", "analisis_klaster_fsva.R")) &&
+          dir.exists(file.path(folder, "Data"))) return(folder)
+      induk <- dirname(folder)
+      if (identical(induk, folder)) break
+      folder <- induk
+    }
+  }
+  stop("Akar proyek tidak ditemukan. Jalankan dari folder repositori.")
+}
+dir_proyek <- cari_proyek()
+dir_data_fsva <- file.path(dir_proyek, "Data")
+if (!file.exists(file.path(dir_data_fsva, "FSVA_2025_Data_Clean.xlsx"))) {
+  stop("Berkas Data/FSVA_2025_Data_Clean.xlsx belum tersedia. Lihat README.md.")
+}
+
+dir_tabel  <- file.path(dir_proyek, "Data", "Tabel")
+dir_grafik <- file.path(dir_proyek, "Image")
+dir.create(dir_tabel,  recursive = TRUE, showWarnings = FALSE)
+dir.create(dir_grafik, recursive = TRUE, showWarnings = FALSE)
+```
+
+---
+
+## Section 1: Data Wrangling dan Audit Kualitas Data FSVA 2025
+
+*(Materi STA2561: Teknik Munging / Data Wrangling)*
+
+Membaca dan memeriksa kelengkapan data **FSVA Nasional 2025** ($N = 514$ kabupaten/kota pada 38 provinsi, terdiri atas 416 kabupaten dan 98 kota) serta mengelompokkan provinsi ke dalam 7 gugus kepulauan utama Indonesia.
+
+```{r}
+#| label: sec1-wrangling
+
+path_fsva25 <- file.path(dir_data_fsva, "FSVA_2025_Data_Clean.xlsx")
+
+fitur_pangan <- c(
+  "ncpr", "energi", "prohe", "cbpk",
+  "miskin", "cvharga", "pou",
+  "rlsp", "tnpair", "amanpangn", "pph", "stunting"
+)
+
+label_indikator <- c(
+  ncpr      = "NCPR (Rasio Konsumsi/Ketersediaan)",
+  energi    = "Ketersediaan Energi",
+  prohe     = "Ketersediaan Protein Hewani",
+  cbpk      = "Cadangan Beras Pemda (CBPK)",
+  miskin    = "Kemiskinan (%)",
+  cvharga   = "Volatilitas Harga Pangan (CV)",
+  pou       = "Kurang Konsumsi Pangan / PoU (%)",
+  rlsp      = "Lama Sekolah Perempuan (Tahun)",
+  tnpair    = "Tanpa Air Bersih (%)",
+  amanpangn = "Keamanan Pangan (%)",
+  pph       = "Skor Pola Pangan Harapan (PPH)",
+  stunting  = "Prevalensi Stunting (%)"
+)
+
+# Membaca FSVA 2025 & memetakan 7 gugus kepulauan
+fsva_2025 <- read_excel(path_fsva25, sheet = "01_Data_Bersih") |>
+  as.data.frame() |>
+  mutate(
+    kode_wilayah = as.character(kode_wilayah),
+    gugus_pulau  = case_when(
+      provinsi %in% c("Aceh", "Sumatera Utara", "Sumatera Barat", "Riau", "Jambi",
+                      "Sumatera Selatan", "Bengkulu", "Lampung",
+                      "Kepulauan Bangka Belitung", "Kepulauan Riau") ~ "Sumatera",
+      provinsi %in% c("DKI Jakarta", "Jawa Barat", "Jawa Tengah",
+                      "Daerah Istimewa Yogyakarta", "Jawa Timur",
+                      "Banten", "Bali") ~ "Jawa-Bali",
+      provinsi %in% c("Nusa Tenggara Barat", "Nusa Tenggara Timur") ~ "Nusa Tenggara",
+      grepl("^Kalimantan", provinsi) ~ "Kalimantan",
+      provinsi %in% c("Sulawesi Utara", "Sulawesi Tengah", "Sulawesi Selatan",
+                      "Sulawesi Tenggara", "Gorontalo", "Sulawesi Barat") ~ "Sulawesi",
+      provinsi %in% c("Maluku", "Maluku Utara") ~ "Kepulauan Maluku",
+      grepl("^Papua", provinsi) ~ "Tanah Papua",
+      TRUE ~ "Lainnya"
+    ),
+    gugus_pulau = factor(
+      gugus_pulau,
+      levels = c("Sumatera", "Jawa-Bali", "Kalimantan", "Sulawesi",
+                 "Nusa Tenggara", "Kepulauan Maluku", "Tanah Papua")
+    )
+  )
+
+# 1.2 Pemeriksaan kualitas dan integritas data (Assertions)
+stopifnot(
+  nrow(fsva_2025) == 514,
+  length(unique(fsva_2025$kode_wilayah)) == 514,
+  length(unique(fsva_2025$provinsi)) == 38,
+  sum(is.na(fsva_2025[, fitur_pangan])) == 0,
+  sum(is.na(fsva_2025$gugus_pulau)) == 0,
+  length(unique(fsva_2025$gugus_pulau)) == 7,
+  sum(fsva_2025$jenis_wilayah == "Kabupaten") == 416,
+  sum(fsva_2025$jenis_wilayah == "Kota") == 98
+)
+
+cat("Jumlah wilayah FSVA 2025:", nrow(fsva_2025), "kabupaten/kota di",
+    length(unique(fsva_2025$provinsi)), "provinsi.\n")
+```
+
+---
+
+## Section 2: Exploratory Data Analysis (EDA) dan Standardisasi Klasik vs Robust
+
+*(Materi STA2561: Pengembangan Fungsi & Visualisasi Data)*
+
+Membandingkan skema standardisasi **Z-Score (Mean–SD)** dengan standardisasi tahan pencilan **Median–MAD**.
+
+```{r}
+#| label: sec2-eda-standardisasi
+
+hitung_pencilan_iqr <- function(v) {
+  q <- quantile(v, probs = c(0.25, 0.75), na.rm = TRUE)
+  iqr_val <- q[2] - q[1]
+  sum(v < (q[1] - 1.5 * iqr_val) | v > (q[2] + 1.5 * iqr_val))
+}
+
+tabel_eda <- lapply(fitur_pangan, function(kol) {
+  v25 <- fsva_2025[[kol]]
+  data.frame(
+    indikator      = kol,
+    mean           = round(mean(v25), 2),
+    sd             = round(sd(v25), 2),
+    median         = round(median(v25), 2),
+    mad            = round(mad(v25), 2),
+    min            = round(min(v25), 2),
+    max            = round(max(v25), 2),
+    n_batas_min    = sum(v25 == min(v25)),
+    n_batas_maks   = sum(v25 == max(v25)),
+    n_pencilan_iqr = hitung_pencilan_iqr(v25)
+  )
+}) |> bind_rows()
+
+# Pagar Tukey dan garis +/- 3 SD pada Gambar 1 menggunakan kriteria berbeda.
+tabel_eda$n_di_luar_3sd <- colSums(abs(scale(fsva_2025[, fitur_pangan])) > 3)
+knitr::kable(tabel_eda, caption = "Ringkasan Statistik Deskriptif & Pencilan 12 Indikator FSVA 2025")
+
+# Fungsi standardisasi fleksibel (menyimpan pusat & skala pada atribut objek)
+standardisasi_pangan <- function(X, metode = c("zscore", "robust")) {
+  metode <- match.arg(metode)
+  X_mat  <- as.matrix(X)
+
+  if (metode == "zscore") {
+    pusat <- colMeans(X_mat)
+    skala <- apply(X_mat, 2, sd)
+  } else {
+    pusat <- apply(X_mat, 2, median)
+    skala <- apply(X_mat, 2, mad)
+    skala[skala == 0] <- apply(X_mat[, skala == 0, drop = FALSE], 2, IQR) / 1.349
+  }
+
+  Z <- sweep(sweep(X_mat, 2, pusat, "-"), 2, skala, "/")
+  attr(Z, "pusat")  <- pusat
+  attr(Z, "skala")  <- skala
+  attr(Z, "metode") <- metode
+  return(Z)
+}
+
+X25_raw    <- fsva_2025[, fitur_pangan]
+Z25_klasik <- standardisasi_pangan(X25_raw, "zscore")
+Z25_robust <- standardisasi_pangan(X25_raw, "robust")
+```
+
+---
+
+## Section 3: Pengembangan Fungsi Penyelaras Label dan Kelas OOP S3
+
+*(Materi STA2561: Pengembangan Fungsi & Object Oriented Programming S3)*
+
+```{r}
+#| label: sec3-oop-s3
+
+# Menyelaraskan urutan label klaster: 1 = Rentan Tinggi -> K = Tahan Pangan
+urutkan_label_kerentanan <- function(label_awal, data_asli, matriks_peluang = NULL) {
+  arah_rentan <- c(
+    ncpr = 1, energi = -1, prohe = -1, cbpk = -1,
+    miskin = 1, cvharga = 1, pou = 1,
+    rlsp = -1, tnpair = 1, amanpangn = -1, pph = -1, stunting = 1
+  )
+  skor_rentan <- as.numeric(scale(data_asli[, names(arah_rentan)]) %*% arah_rentan)
+  rata_skor   <- tapply(skor_rentan, label_awal, mean)
+  urutan_lama <- as.integer(names(sort(rata_skor, decreasing = TRUE)))
+  peta_label  <- match(label_awal, urutan_lama)
+
+  hasil <- list(cluster = peta_label, urutan_asal = urutan_lama)
+  if (!is.null(matriks_peluang)) {
+    p_urut <- matriks_peluang[, urutan_lama, drop = FALSE]
+    colnames(p_urut) <- paste0("Klaster_", seq_len(ncol(p_urut)))
+    hasil$prob <- p_urut
+  }
+  return(hasil)
+}
+
+hitung_entropi_norm <- function(matriks_p) {
+  K <- ncol(matriks_p)
+  p_aman <- pmax(matriks_p, 1e-15)
+  -rowSums(p_aman * log(p_aman)) / log(K)
+}
+
+# Konstruktor OOP S3 'evaluasi_klaster'
+buat_evaluasi_klaster <- function(nama_metode, skema_skala, data_skala, data_asli,
+                                  label_klaster, matriks_peluang = NULL, model_asli = NULL) {
+  terurut <- urutkan_label_kerentanan(label_klaster, data_asli, matriks_peluang)
+  cl      <- terurut$cluster
+  K       <- length(unique(cl))
+  sil_obj <- cluster::silhouette(cl, dist(data_skala, method = "euclidean"))
+
+  if (!is.null(terurut$prob)) {
+    ketidakpastian <- 1 - apply(terurut$prob, 1, max)
+    entropi        <- hitung_entropi_norm(terurut$prob)
+  } else {
+    ketidakpastian <- rep(NA_real_, nrow(data_asli))
+    entropi        <- rep(NA_real_, nrow(data_asli))
+  }
+
+  obj <- list(
+    nama_metode     = nama_metode,
+    skema_skala     = skema_skala,
+    K               = K,
+    cluster         = cl,
+    ukuran_klaster  = as.integer(table(cl)),
+    rata_silhouette = mean(sil_obj[, "sil_width"]),
+    rata_ikp        = as.numeric(tapply(data_asli$ikp, cl, mean)),
+    prob            = terurut$prob,
+    ketidakpastian  = ketidakpastian,
+    entropi         = entropi,
+    data_skala      = data_skala,
+    model_asli      = model_asli
+  )
+  class(obj) <- "evaluasi_klaster"
+  return(obj)
+}
+
+print.evaluasi_klaster <- function(x, ...) {
+  cat(sprintf("[evaluasi_klaster] %s | %s | K=%d | Silhouette=%.3f\n",
+              x$nama_metode, x$skema_skala, x$K, x$rata_silhouette))
+  invisible(x)
+}
+
+summary.evaluasi_klaster <- function(object, ...) {
+  data.frame(
+    Klaster        = paste0("Klaster ", seq_len(object$K)),
+    Jumlah_Wilayah = object$ukuran_klaster,
+    Persen         = round(100 * object$ukuran_klaster / sum(object$ukuran_klaster), 1),
+    Rata_IKP       = round(object$rata_ikp, 2)
+  )
+}
+
+plot.evaluasi_klaster <- function(x, judul = NULL, ...) {
+  pca <- prcomp(x$data_skala, center = FALSE, scale. = FALSE)
+  ve  <- round(100 * (pca$sdev^2) / sum(pca$sdev^2), 1)
+  lbl <- c("1: Rentan Tinggi", "2: Agraris Tahan-Menengah", "3: Perkotaan Tahan Akses & Gizi")
+  dfp <- data.frame(PC1 = pca$x[, 1], PC2 = pca$x[, 2],
+                    Klaster = factor(x$cluster, levels = 1:3, labels = lbl))
+  if (is.null(judul)) judul <- paste(x$nama_metode, "-", x$skema_skala)
+  ggplot(dfp, aes(PC1, PC2, color = Klaster, shape = Klaster)) +
+    geom_point(alpha = 0.75, size = 2) +
+    stat_ellipse(level = 0.80, show.legend = FALSE) +
+    scale_color_manual(values = c("#D55E00", "#E69F00", "#0072B2")) +
+    labs(title = judul, x = paste0("PC1 (", ve[1], "%)"), y = paste0("PC2 (", ve[2], "%)")) +
+    theme_minimal() + theme(legend.position = "bottom")
+}
+```
+
+---
+
+## Section 4: Perbandingan K-Means, K-Medoids (PAM), dan GMM (Algoritma EM)
+
+*(Materi STA2561: Algoritma, Optimasi, & Expectation-Maximization Algorithm)*
+
+```{r}
+#| label: sec4-clustering
+#| fig-width: 11
+#| fig-height: 4.5
+
+# K = 3 dipilih untuk interpretasi profil. Pada Median-MAD, nilai terbaik
+# untuk Silhouette PAM dan BIC GMM masing-masing dicapai pada K = 2 dan K = 4.
+K_utama <- 3
+
+jalankan_tiga_klaster <- function(Z_mat, nama_skala, data_ref, K = 3, seed_val = 2561) {
+  set.seed(seed_val)
+  fit_km  <- stats::kmeans(Z_mat, centers = K, nstart = 50, iter.max = 100)
+  metrik  <- ifelse(grepl("Robust", nama_skala), "manhattan", "euclidean")
+  fit_pam <- cluster::pam(Z_mat, k = K, metric = metrik)
+  fit_gmm <- mclust::Mclust(Z_mat, G = K, modelNames = c("EEI", "VEI", "VVI", "EEE"), verbose = FALSE)
+
+  list(
+    kmeans   = buat_evaluasi_klaster("K-Means", nama_skala, Z_mat, data_ref, fit_km$cluster, NULL, fit_km),
+    kmedoids = buat_evaluasi_klaster("K-Medoids (PAM)", nama_skala, Z_mat, data_ref, fit_pam$clustering, NULL, fit_pam),
+    gmm      = buat_evaluasi_klaster("GMM (Algoritma EM)", nama_skala, Z_mat, data_ref, fit_gmm$classification, fit_gmm$z, fit_gmm)
+  )
+}
+
+hasil_klasik <- jalankan_tiga_klaster(Z25_klasik, "Z-Score Klasik", fsva_2025, K = K_utama)
+hasil_robust <- jalankan_tiga_klaster(Z25_robust, "Median-MAD Robust", fsva_2025, K = K_utama)
+
+semua_model <- list(
+  KM_ZScore  = hasil_klasik$kmeans,
+  PAM_ZScore = hasil_klasik$kmedoids,
+  GMM_ZScore = hasil_klasik$gmm,
+  KM_Robust  = hasil_robust$kmeans,
+  PAM_Robust = hasil_robust$kmedoids,
+  GMM_Robust = hasil_robust$gmm
+)
+
+# Skrip utama menghitung simulasi dan menyimpan angka sebelum pembulatan.
+# Jalankan kembali bila keluaran belum lengkap atau data/kode telah berubah.
+berkas <- file.path(dir_tabel, c("07_stabilitas_bootstrap_model.csv",
+  "08_sensitivitas_jackknife_provinsi.csv", "11_simulasi_montecarlo_robustness.csv",
+  "14_ringkasan_laporan.csv", "09_ketidakpastian_klaster_514_wilayah.csv",
+  "12_distribusi_regional_kepulauan_2025.csv", "13_tabulasi_silang_prioritas_bapanas_2025.csv"))
+skrip <- file.path(dir_proyek, "Source Code", "analisis_klaster_fsva.R")
+if (!all(file.exists(berkas)) ||
+    min(file.mtime(berkas)) < max(file.mtime(c(skrip, path_fsva25)))) {
+  source(skrip, local = new.env(parent = globalenv()))
+}
+lap <- read.csv(berkas[4])
+stopifnot(nrow(lap) == 6, !anyDuplicated(lap$kode_model),
+          setequal(lap$kode_model, names(semua_model)))
+for (i in seq_len(nrow(lap))) {
+  m <- semua_model[[lap$kode_model[i]]]
+  r2 <- summary(lm(ikp ~ factor(m$cluster), data = fsva_2025))$r.squared
+  stopifnot(abs(lap$r2_persen[i] - 100 * r2) < 1e-10,
+            lap$anggota[i] == paste(m$ukuran_klaster, collapse = " / "),
+            abs(lap$silhouette[i] - m$rata_silhouette) < 1e-10,
+            lap$ikp[i] == paste(sprintf("%.2f", m$rata_ikp), collapse = " / "))
+}
+
+angka <- function(x, n = 3) chartr(".", ",", sprintf("%.*f", n, x))
+persen <- function(x, n) paste0(angka(x, n), "%")
+# Dua baris per model. Sel pertama mencakup kedua skala pada keluaran HTML.
+tabel_model <- function(judul, kolom, label = "Model") {
+  h <- htmltools::tags
+  stopifnot(all(lap$model[c(1,3,5)] == lap$model[c(2,4,6)]),
+            identical(lap$skala, rep(c("Z-Score", "Median-MAD"), 3)))
+  baris <- lapply(seq_len(nrow(lap)), function(i) {
+    h$tr(if (i %% 2 == 1) h$th(rowspan = 2, scope = "rowgroup",
+                                 style = "vertical-align:middle", lap$model[i]),
+         h$td(sub("Median-MAD", "Median–MAD", lap$skala[i])),
+         lapply(kolom, function(x) h$td(x[i])))
+  })
+  htmltools::browsable(h$table(class = "table table-bordered",
+    h$caption(style = "caption-side:top", judul),
+    h$thead(h$tr(lapply(c(label, "Skala", names(kolom)), function(x) h$th(x)))),
+    lapply(c(1, 3, 5), function(i) h$tbody(baris[i:(i + 1)]))))
+}
+
+tabel_model("Tabel 1. Perbandingan Performa Enam Kombinasi Metode Pengelompokan pada FSVA 2025 (K = 3)", list(
+  "Anggota K1/K2/K3" = gsub(" ", "", lap$anggota), "Rata-rata Silhouette" = angka(lap$silhouette),
+  "R² IKP" = persen(lap$r2_persen, 1),
+  "Rata-rata IKP K1/K2/K3" = chartr(".", ",", lap$ikp)), "Metode")
+
+(plot(semua_model$KM_ZScore, "K-Means (Z-Score)") |
+ plot(semua_model$PAM_Robust, "K-Medoids (Median-MAD)") |
+ plot(semua_model$GMM_Robust, "GMM-EM (Median-MAD)")) +
+  plot_layout(guides = "collect") & theme(legend.position = "bottom")
+```
+
+---
+
+Pada tahap seleksi, PAM menggunakan jarak *Euclidean* dan GMM menggunakan kandidat bawaan *mclust*. Pada pemodelan akhir, PAM skala *Median–MAD* menggunakan jarak *Manhattan* dan GMM memilih di antara EEI, VEI, VVI, serta EEE. Seluruh nilai *Silhouette* dihitung dengan jarak *Euclidean*. Gambar profil menyajikan median *Z-Score*, sedangkan uraian profil menggunakan rata-rata pada satuan asli.
+
+## Section 5: Uncertainty Quantification (Entropy GMM, Bootstrap, & Jackknife)
+
+*(Materi STA2561: Resampling Bootstrap dan Jackknife)*
+
+```{r}
+#| label: sec5-uq-bootstrap
+
+prediksi_ke_populasi <- function(metode, Z_boot, Z_penuh, data_boot, data_penuh, K = 3, skema = "zscore") {
+  if (metode == "kmeans") {
+    fit <- stats::kmeans(Z_boot, centers = K, nstart = 20, iter.max = 80)
+    cl_raw <- max.col(-flexclust::dist2(Z_penuh, fit$centers, "euclidean"), "first")
+  } else if (metode == "kmedoids") {
+    metrik <- ifelse(skema == "robust", "manhattan", "euclidean")
+    fit <- cluster::pam(Z_boot, k = K, metric = metrik)
+    cl_raw <- max.col(-flexclust::dist2(Z_penuh, fit$medoids, metrik), "first")
+  } else {
+    fit <- mclust::Mclust(Z_boot, G = K, modelNames = c("EEI", "VEI", "VVI", "EEE"), verbose = FALSE)
+    if (is.null(fit)) fit <- mclust::Mclust(Z_boot, G = K, modelNames = "EEI", verbose = FALSE)
+    cl_raw <- predict(fit, newdata = Z_penuh)$classification
+  }
+  urutkan_label_kerentanan(cl_raw, data_penuh)$cluster
+}
+
+# Skala dihitung pada data awal. Setiap model memprediksi kembali 514 wilayah.
+tabel_boot <- read.csv(berkas[1])
+jack <- read.csv(berkas[2])
+stopifnot(nrow(jack) == 38, nrow(tabel_boot) == 6,
+          setequal(tabel_boot$kode_model, lap$kode_model))
+# CSV 07 memakai empat desimal. Angka tampilan dihitung dari CSV 14.
+b <- tabel_boot[match(lap$kode_model, tabel_boot$kode_model), ]
+cek_boot <- cbind(b$mean_ari, b$median_ari, b$ci95_bawah_ari, b$ci95_atas_ari,
+                  rowMeans(b[c("jaccard_k1", "jaccard_k2", "jaccard_k3")]), b$rata_konsensus)
+cek_lap <- cbind(lap$ari_mean, lap$ari_median, lap$bawah, lap$atas,
+                 lap$jaccard, lap$konsensus_persen / 100)
+stopifnot(max(abs(cek_boot - cek_lap)) < 0.000051)
+
+tabel_model("Tabel 2. Ringkasan Evaluasi Stabilitas Pengelompokan Berdasarkan 150 Iterasi Bootstrap", list(
+  "Rata-rata ARI" = angka(lap$ari_mean), "Median ARI" = angka(lap$ari_median),
+  "Selang Persentil 95% ARI" = paste0(angka(lap$bawah), "–", angka(lap$atas)),
+  "Rata-rata Jaccard" = angka(lap$jaccard),
+  "Konsensus Wilayah" = persen(lap$konsensus_persen, 2)))
+cat(sprintf("Jackknife PAM Median–MAD menghasilkan ARI = 1 pada %d dari %d putaran.",
+            sum(jack$ari_jack_pam_robust == 1), nrow(jack)))
+
+# Ambang pada Gambar 6 dan analisis regional menggunakan entropi GMM Median–MAD.
+wilayah <- read.csv(berkas[5])
+stopifnot(nrow(wilayah) == nrow(fsva_2025),
+          all(wilayah$kode_wilayah == fsva_2025$kode_wilayah),
+          all(wilayah$klaster_pam_robust == semua_model$PAM_Robust$cluster),
+          all(wilayah$klaster_gmm_robust == semua_model$GMM_Robust$cluster),
+          max(abs(wilayah$entropi_gmm - semua_model$GMM_Robust$entropi)) < 0.000051)
+abu <- wilayah[wilayah$entropi_gmm >= 0.50, ]
+cat(sprintf("\nSebanyak %d wilayah memiliki entropi minimal 0,50. Nilai tertinggi terdapat di %s (%s).",
+            nrow(abu), abu$kabupaten_kota[which.max(abu$entropi_gmm)],
+            angka(max(abu$entropi_gmm), 4)))
+```
+
+---
+
+## Section 6: Simulasi Monte Carlo Ketahanan terhadap Pencilan
+
+Setiap skenario diulang 60 kali. Gangguan diberikan pada kemiskinan, variasi harga pangan, PoU, rumah tangga tanpa akses air bersih, dan NCPR. ARI membandingkan keanggotaan sebelum dan sesudah simulasi hanya pada wilayah yang tidak menerima gangguan.
+
+*(Materi STA2561: Pembangkitan Bilangan Acak & Metode Monte Carlo)*
+
+```{r}
+#| label: sec6-montecarlo
+
+# Lima indikator diberi tambahan acak 5–8 SD sebelum standardisasi ulang.
+# Galat baku tetap disimpan terpisah dari pengenal skenario.
+tabel_mc <- read.csv(berkas[3])
+mc_lebar <- tabel_mc |>
+  pivot_wider(id_cols = kontaminasi_persen, names_from = kode_model,
+              values_from = mean_ari) |>
+  arrange(kontaminasi_persen)
+stopifnot(nrow(tabel_mc) == 30, ncol(mc_lebar) == 7, !anyNA(mc_lebar),
+          identical(as.numeric(mc_lebar$kontaminasi_persen), c(0, 2, 5, 10, 15)))
+skenario <- mc_lebar$kontaminasi_persen
+mc_asli <- lap[paste0("mc_", skenario)]
+stopifnot(max(abs(as.matrix(mc_lebar[lap$kode_model]) - t(as.matrix(mc_asli)))) < 0.000051)
+n_cemar <- round(nrow(fsva_2025) * skenario / 100)
+label_mc <- ifelse(skenario == 0, "0% (Bersih)",
+                   sprintf("%d%% (%d wilayah)", skenario, n_cemar))
+tabel_model("Tabel 3. Hasil Simulasi Monte Carlo (60 Replikasi per Skenario) Rata-rata ARI Pemulihan Wilayah Bersih",
+            setNames(lapply(mc_asli, angka), label_mc))
+```
+
+---
+
+## Section 7: Pemetaan Sebaran Regional Kepulauan dan Prioritas Resmi Bapanas 2025
+
+*(Materi STA2561: Data Wrangling Lanjutan & Interpretasi Kebijakan)*
+
+```{r}
+#| label: sec7-regional-bapanas
+
+ringkasan_reg <- read.csv(berkas[6])
+ringkasan_prio <- read.csv(berkas[7])
+stopifnot(nrow(ringkasan_reg) == 7, nrow(ringkasan_prio) == 6,
+          sum(ringkasan_reg$n_wilayah) == nrow(wilayah),
+          sum(ringkasan_prio$n_total) == nrow(wilayah),
+          sum(ringkasan_reg$n_wilayah_abu_abu) == nrow(abu),
+          sum(ringkasan_prio$n_abu_abu) == nrow(abu))
+knitr::kable(ringkasan_reg, caption = "Sebaran klaster PAM Median–MAD per gugus kepulauan")
+knitr::kable(ringkasan_prio, caption = "Klaster PAM Median–MAD dan Prioritas Komposit 1–6")
+```
